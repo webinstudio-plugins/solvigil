@@ -4,10 +4,10 @@
 
 Built from scratch during **Long Tail: A CoinGecko API × Superteam Solana Hackathon** (*AI Agents* track, Dec 2026).
 
-- **Live Production Workbench:** https://solvigil.vercel.app
-- **Machine-Readable Agent / MCP Tool Schema:** https://solvigil.vercel.app/api/agent/tools
-- **Solana Blink Manifest (`/actions.json`):** https://solvigil.vercel.app/actions.json
-- **Live Trade Guard Blink API:** https://solvigil.vercel.app/api/actions/guard?query=CRCLx&orderUsd=10000
+- **Live Production Workbench:** https://solvigil-six.vercel.app
+- **Machine-Readable Agent / MCP Tool Schema:** https://solvigil-six.vercel.app/api/agent/tools
+- **Solana Blink Manifest (`/actions.json`):** https://solvigil-six.vercel.app/actions.json
+- **Live Trade Guard Blink API:** https://solvigil-six.vercel.app/api/actions/guard?query=CRCLx&orderUsd=10000
 
 ---
 
