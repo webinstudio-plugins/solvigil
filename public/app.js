@@ -34,6 +34,7 @@ let request = null;
 let drawerRequest = null;
 let phase = "ready";
 let restoring = false;
+let missionSearch;
 const escapeMap = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => escapeMap[c]);
 const icon = id => `<svg aria-hidden="true"><use href="#${id}"></use></svg>`;
@@ -85,6 +86,9 @@ function diagram(mission) {
   </svg></div>`;
 }
 function readLocation() {
+  // A skip link can fire popstate. Only changed mission parameters warrant a new run.
+  if (missionSearch === location.search) return;
+  missionSearch = location.search;
   const q = new URLSearchParams(location.search);
   const candidate = q.get("mode");
   mode = Object.hasOwn(missions, candidate) ? candidate : "dd";
@@ -102,6 +106,7 @@ function writeLocation() {
   const url = new URL(location.href);
   url.search = new URLSearchParams({ mode, ...drafts[mode] }).toString();
   if (location.search !== url.search) history[restoring ? "replaceState" : "pushState"](null, "", url);
+  missionSearch = location.search;
 }
 function command() {
   const draft = drafts[mode];
