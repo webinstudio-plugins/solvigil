@@ -1,13 +1,13 @@
 {
   "name": "solvigil",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "SolVigil — Autonomous Grounded Solana Due-Diligence, Why-It-Moved Scout & Pre-Trade Execution Guard Agent powered by CoinGecko Pro API & Solana RPC.",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "test": "node test/agent.mjs"
+    "test": "node test/agent.mjs && node test/interfaces.mjs"
   },
   "engines": {
     "node": ">=20.0.0"

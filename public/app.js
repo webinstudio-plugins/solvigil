@@ -5,7 +5,7 @@ const presets = ["CRCLx", "NVDAx", "SOL", "JUP", "BONK", "WIF", "PYTH"];
 const missions = {
   dd: {
     title: "Token DD & Trade Guard", description: "Evaluate a token and proposed trade against five deterministic guardrails.", icon: "guard", action: "Run Agent",
-    diagram: ["Market data", "Swap activity", "Trade verdict", "Execution guard"],
+    diagram: ["Market data", "Swap activity", "Trade verdict", "Trade screening"],
     steps: ["Resolve liquidity pools", "Fetch security profile", "Audit top holders", "Inspect swap flow", "Verify reference price"],
     sources: ["CG-1", "CG-2", "CG-3", "CG-4", "CG-5"]
   },
@@ -33,6 +33,7 @@ let data = null;
 let request = null;
 let drawerRequest = null;
 let phase = "ready";
+let restoring = false;
 const escapeMap = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => escapeMap[c]);
 const icon = id => `<svg aria-hidden="true"><use href="#${id}"></use></svg>`;
@@ -52,7 +53,7 @@ function cite(id) {
   return `<button type="button" class="source" data-cite="${esc(id)}" ${hasSource(id) ? `aria-label="Inspect source ${esc(id)}"` : 'disabled title="Source step unavailable in this run"'}>[${esc(id)}]</button>`;
 }
 const citations = ids => (ids || []).map(cite).join("");
-const tone = state => ({ PASS: "good", APPROVE: "good", COMPLIANT: "good", FAIL: "bad", BLOCK: "bad", WARN: "warn", CAUTION: "warn", REBALANCE_NEEDED: "warn" })[state] || "neutral";
+const tone = state => ({ PASS: "good", APPROVE: "good", COMPLIANT: "good", FAIL: "bad", BLOCK: "bad", WARN: "warn", CAUTION: "warn", REBALANCE_NEEDED: "warn", INCOMPLETE: "warn" })[state] || "neutral";
 const badge = state => `<span class="badge ${tone(state)}">${esc(state.replaceAll("_", " "))}</span>`;
 function link(label, url) {
   try {
@@ -94,18 +95,19 @@ function readLocation() {
     treasury: { address: q.get("address") || defaultAddress, minStablePct: threshold("minStablePct", "30"), maxSingleAssetPct: threshold("maxSingleAssetPct", "50") }
   };
   showMission();
-  if (q.has("mode") || q.has("query") || q.has("orderUsd")) $("#command").requestSubmit();
+  restoring = true;
+  try { $("#command").requestSubmit(); } finally { restoring = false; }
 }
 function writeLocation() {
   const url = new URL(location.href);
   url.search = new URLSearchParams({ mode, ...drafts[mode] }).toString();
-  if (location.search !== url.search) history.pushState(null, "", url);
+  if (location.search !== url.search) history[restoring ? "replaceState" : "pushState"](null, "", url);
 }
 function command() {
   const draft = drafts[mode];
   const run = `<button class="run" type="submit">${icon("play")}${missions[mode].action}</button>`;
   if (mode === "movers") return run;
-  if (mode === "treasury") return `<div class="address-line"><label class="field">Solana wallet or treasury address<input name="address" required pattern="[1-9A-HJ-NP-Za-km-z]{32,48}" title="Enter a base58 Solana address" value="${esc(draft.address)}" spellcheck="false"></label><button class="small-btn" type="button" data-wallet="choose">${icon("wallet")}Connect Phantom / Solflare</button></div><div class="wallet-choice"></div><p class="small-note wallet-feedback" role="status"></p>
+  if (mode === "treasury") return `<div class="address-line"><label class="field">Solana wallet or treasury address<input name="address" required pattern="[1-9A-HJ-NP-Za-km-z]{32,44}" title="Enter a base58 Solana address" value="${esc(draft.address)}" spellcheck="false"></label><button class="small-btn" type="button" data-wallet="choose">${icon("wallet")}Connect Phantom / Solflare</button></div><div class="wallet-choice"></div><p class="small-note wallet-feedback" role="status"></p>
     <div class="command-row treasury-fields"><label class="field">Min Stablecoin Runway %<input name="minStablePct" type="number" min="0" max="100" step="any" required value="${esc(draft.minStablePct)}"></label><label class="field">Max Single Volatile Asset %<input name="maxSingleAssetPct" type="number" min="0" max="100" step="any" required value="${esc(draft.maxSingleAssetPct)}"></label>${run}</div>`;
   const sizes = new Set(["1000", "10000", "50000", "250000", draft.orderUsd]);
   return `<div class="command-row"><label class="field">Token symbol or mint<span class="input-wrap">${icon("search")}<input name="query" aria-label="Token symbol or mint" value="${esc(draft.query)}" maxlength="128" required pattern=".*\\S.*" spellcheck="false" autocomplete="off"></span></label><label class="field order">Order size<select name="orderUsd">${[...sizes].map(n => `<option value="${esc(n)}" ${n === draft.orderUsd ? "selected" : ""}>${usd(n)}</option>`).join("")}</select></label>${run}</div>
@@ -126,6 +128,7 @@ function showMission() {
   phase = "ready";
   const mission = missions[mode];
   $("#mission-title").textContent = mission.title;
+  $("#blink-label").textContent = mode === "dd" ? "Solana Blink JSON" : "Solana Blink · SOL guard example";
   $("#mission-description").textContent = mission.description;
   $("#mission-icon").innerHTML = icon(mission.icon);
   $("#blueprint").innerHTML = diagram(mission);
@@ -173,33 +176,38 @@ function dueDiligence(d) {
   const reference = hasSource("CG-5") ? "CG-5" : d.primaryPool ? "CG-1" : "";
   const memo = guard.memo.map(m => `<article class="memo"><h3>${esc(m.heading)}</h3><p>${esc(m.text)} ${citations(m.citations)}</p></article>`).join("");
   return `<section class="panel verdict ${tone(guard.decision)}"><div class="verdict-main"><div><div class="overline">Trade guard verdict</div><h2 class="decision">${esc(guard.decision)}</h2><p class="small-note">${esc(token.name)} · ${esc(token.symbol)} · ${usd(d.orderUsd)} order</p></div><div class="price"><strong>${reference ? usd(token.priceUsd) : "—"}</strong>${cite(reference)}<p class="small-note">${reference ? change(token.change24h) : "—"} · 24h</p></div></div>
-    <dl class="metrics">${metric("Est. impact", pct(guard.impactPct), "CG-1")}${metric("Max safe clip", usd(guard.maxSafeTradeUsd), "CG-1")}${metric("GT security score", num(token.gtScore) ? format(token.gtScore) + "/100" : "—", "CG-2")}${metric("Top-10 whales", pct(token.top10Pct), "CG-3")}</dl>
-    <div class="link-row">${link("Execute on Jupiter", d.links.jupiter)}${link("Solscan", d.links.solscan)}</div></section>
+    <dl class="metrics">${metric("Est. impact", pct(guard.impactPct), "CG-1")}${metric("1% impact size", usd(guard.maxSafeTradeUsd), "CG-1")}${metric("GT security score", num(token.gtScore) ? format(token.gtScore) + "/100" : "—", "CG-2")}${metric("Top 10 holders", pct(token.top10Pct), "CG-3")}</dl>
+    <div class="link-row"><span class="small-note" title="${esc(token.mint)}">${esc(short(token.mint))} · ${guard.decision === "BLOCK" ? "Swap link withheld" : "Model estimate only"}</span>${link("Review on Jupiter", d.links.jupiter)}${link("Solscan", d.links.solscan)}</div></section>
     ${checks()}<section class="panel">${heading("Grounded agent research memo", "doc", '<button class="small-btn" data-copy>Copy Cited Memo</button>')}<div class="panel-body">${memo}<p id="copy-state" class="small-note" role="status"></p></div></section>${evidence(d)}`;
 }
 function marketScan(d) {
   const cards = d.movers.map(m => `<article class="panel mover"><div class="between"><h3>${esc(m.name)}</h3>${cite("CG-1")}</div><p class="small-note">${esc(m.dex)} · ${usd(m.priceUsd)}</p>
     <dl class="metrics">${metric("24h change", change(m.change24h))}${metric("Vol / TVL", format(m.turnover) + "×")}${metric("Buy / sell", num(m.buyPct) ? `${pct(m.buyPct)} / ${pct(100 - m.buyPct)}` : "—")}</dl>
-    <h4 class="subhead">Why it moved</h4><ul class="driver">${m.drivers.map(driver => `<li>${esc(driver)} ${citations(m.citations.filter(id => /sector context/i.test(driver) ? id === "CG-3" : id === "CG-1"))}</li>`).join("")}</ul>${m.mint ? `<button class="small-btn" data-dd="${esc(m.mint)}">Run DD Guard →</button>` : ""}</article>`).join("");
+    <h4 class="subhead">Signals to investigate</h4><ul class="driver">${m.drivers.map(driver => `<li>${esc(driver)} ${citations(m.citations.filter(id => /sector context/i.test(driver) ? id === "CG-3" : id === "CG-1"))}</li>`).join("")}</ul>${m.mint ? `<button class="small-btn" data-dd="${esc(m.mint)}">Run DD Guard →</button>` : ""}</article>`).join("");
   return `<section><div class="section-head"><h2>Trending Solana movers</h2><span class="set-count">${d.movers.length} pools</span></div><div class="mover-grid">${cards || '<p class="small-note">No trending pools returned.</p>'}</div></section><section class="panel">${heading("Solana ecosystem benchmarks", "scan", cite("CG-2"))}<div class="benchmarks">${d.ecosystemBenchmarks.map(b => `<div class="bench"><strong>${esc(b.symbol)}</strong><span class="mono">${usd(b.priceUsd)}</span><small>${change(b.change24h)} · 24h</small></div>`).join("")}</div></section>`;
 }
 function treasury(d) {
   const p = d.policy;
-  return `<section class="panel verdict ${tone(p.status)}"><div class="verdict-main"><div><div class="overline">Treasury policy compliance ${cite("POLICY-1")}</div><h2 class="decision">${esc(p.status.replaceAll("_", " "))}</h2><p class="small-note mono" title="${esc(d.address)}">${esc(short(d.address))}</p></div>${link("Solscan", d.links.solscan)}</div>
-    <dl class="metrics">${metric("Treasury value", usd(d.totalValueUsd), "CG-1")}${metric("Stablecoin runway", pct(p.stablePct), "POLICY-1")}${metric("Stablecoin value", usd(p.stableUsd), "CG-1")}</dl>
+  return `<section class="panel verdict ${tone(p.status)}"><div class="verdict-main"><div><div class="overline">Treasury policy compliance ${cite("POLICY-1")}</div><h2 class="decision">${esc(p.status.replaceAll("_", " "))}</h2><p class="small-note mono" title="${esc(d.address)}">${esc(short(d.address))}</p><p class="small-note">${p.pricedCount} of ${p.holdings.length} balances priced · rules use priced holdings only</p></div>${link("Solscan", d.links.solscan)}</div>
+    <dl class="metrics">${metric("Priced value", usd(d.totalValueUsd), "CG-1")}${metric("Stablecoin runway", pct(p.stablePct), "POLICY-1")}${metric("Stablecoin value", usd(p.stableUsd), "CG-1")}</dl>
     ${p.breaches.length ? `<div class="panel-body">${p.breaches.map(b => `<div class="item"><h3>${esc(b.rule)} ${cite(b.sourceId)}</h3><p>${esc(b.detail)}</p></div>`).join("")}</div>` : ""}</section>
     <section class="panel">${heading("Onchain holdings", "wallet", citations(["RPC-1", "CG-1"]))}<div class="panel-body"><table class="holdings"><thead><tr><th>Asset</th><th>Balance</th><th>Price</th><th>Value</th><th>Share</th></tr></thead><tbody>${p.holdings.map(h => `<tr><td title="${esc(h.name)} · ${esc(h.mint)}">${esc(h.symbol)}</td><td>${format(h.amount, 6)}</td><td>${usd(h.priceUsd)}</td><td>${usd(h.valueUsd)}</td><td>${pct(h.sharePct)}</td></tr>`).join("")}</tbody></table></div></section>
-    <section class="panel">${heading("Drafted rebalance proposals", "doc", cite("POLICY-1"))}<div class="panel-body">${p.proposals.map(o => `<article class="item"><h3>${esc(o.action)}</h3><p>${esc(o.rationale)}</p>${link("Execute on Jupiter", o.jupiterUrl)}</article>`).join("") || '<p class="small-note">No rebalance proposed for this audit.</p>'}</div></section>`;
+    <section class="panel">${heading("Separate rebalance scenarios", "doc", cite("POLICY-1"))}<div class="panel-body"><p class="small-note">Each scenario starts from the current balance. Do not add the amounts together.</p>${p.proposals.map(o => `<article class="item"><h3>${esc(o.action)}</h3><p>${esc(o.rationale)}</p>${link("Review on Jupiter", o.jupiterUrl)}</article>`).join("") || '<p class="small-note">No rebalance proposed for this audit.</p>'}</div></section>`;
 }
 function captureDraft() {
   drafts[mode] = Object.fromEntries(new FormData($("#command")));
   if (mode === "dd") drafts.dd.query = drafts.dd.query.trim();
   if (mode === "treasury") drafts.treasury.address = drafts.treasury.address.trim();
 }
-async function fetchJson(path, controller) {
+async function fetchJson(path, controller, rpcMethod = null) {
   const timer = setTimeout(() => controller.abort(new DOMException("The request timed out. Run it again.", "TimeoutError")), 45000);
   try {
-    const response = await fetch(path, { headers: { Accept: "application/json" }, signal: controller.signal });
+    const options = rpcMethod ? {
+      method: "POST",
+      headers: { Accept: "application/json, text/event-stream", "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: rpcMethod, params: {} }),
+    } : { headers: { Accept: "application/json" } };
+    const response = await fetch(path, { ...options, signal: controller.signal });
     if (!response.headers.get("content-type")?.includes("json")) throw new Error(`Expected JSON from the local API (HTTP ${response.status}).`);
     const payload = await response.json();
     if (!response.ok || payload.ok === false) throw new Error(payload.error || payload.message || `HTTP ${response.status}`);
@@ -261,12 +269,13 @@ async function loadDrawer(details) {
   const controller = new AbortController();
   drawerRequest = controller;
   const body = details.querySelector(".drawer");
-  const path = details.id === "tools" ? "/api/agent/tools" : blinkPath();
+  const path = details.id === "tools" ? "/api/agent/tools" : details.id === "mcp" ? "/api/mcp" : blinkPath();
   body.innerHTML = `<code class="endpoint">${esc(path)}</code><p role="status">Loading JSON…</p>`;
   try {
-    const value = await fetchJson(path, controller);
+    const value = await fetchJson(path, controller, details.id === "mcp" ? "tools/list" : null);
     if (drawerRequest !== controller || !details.open) return;
     body.innerHTML = `<code class="endpoint">${esc(path)}</code><pre tabindex="0" aria-label="JSON response">${esc(JSON.stringify(value, null, 2))}</pre>`;
+    details.scrollIntoView({ block: "nearest" });
   } catch (err) {
     if (drawerRequest !== controller || !details.open) return;
     body.innerHTML = `<code class="endpoint">${esc(path)}</code><p role="status">Could not load JSON. ${esc(err.message)}</p><button class="small-btn" data-retry="${details.id}">Retry</button>`;
@@ -310,7 +319,7 @@ async function copyMemo() {
   const status = $("#copy-state");
   const memo = data.guard.memo.map(m => `${m.heading}\n${m.text} ${m.citations.map(id => `[${id}]${hasSource(id) ? "" : " (source unavailable)"}`).join(" ")}`);
   const sources = data.trace.map(s => `[${s.sourceId}] ${s.tool} · ${s.endpoint} · ${utc(s.fetchedAt)}`);
-  const text = [`${data.token.symbol} · ${usd(data.orderUsd)} order · ${utc(data.generatedAt)}`, ...memo, sources.join("\n")].join("\n\n");
+  const text = [`${data.token.symbol} · ${data.token.mint} · ${usd(data.orderUsd)} order · ${data.guard.decision} · ${utc(data.generatedAt)}`, ...memo, sources.join("\n")].join("\n\n");
   try {
     await navigator.clipboard.writeText(text);
     status.textContent = "Cited memo copied.";
@@ -332,7 +341,10 @@ $("#command").addEventListener("input", () => {
 });
 for (const detail of $$(".interfaces details")) {
   detail.addEventListener("toggle", () => {
-    if (!detail.open) return;
+    if (!detail.open) {
+      detail.querySelector(".drawer").replaceChildren();
+      return;
+    }
     for (const other of $$(".interfaces details")) if (other !== detail) other.open = false;
     loadDrawer(detail);
   });
@@ -380,4 +392,3 @@ document.addEventListener("click", event => {
 });
 window.addEventListener("popstate", readLocation);
 readLocation();
-if (phase === "ready") $("#command").requestSubmit();

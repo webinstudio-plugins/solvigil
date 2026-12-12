@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import mcpHandler from "./api/mcp.js";
 import agentRunHandler from "./api/agent-run.js";
 import agentToolsHandler from "./api/agent-tools.js";
 import manifestHandler from "./api/actions-manifest.js";
@@ -41,6 +42,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || "127.0.0.1"}`);
   const p = url.pathname;
 
+  if (p === "/api/mcp" || p === "/mcp") return mcpHandler(req, res);
   if (p === "/api/agent/run" || p === "/api/agent-run") return agentRunHandler(req, res);
   if (p === "/api/agent/tools" || p === "/api/agent-tools") return agentToolsHandler(req, res);
   if (p === "/actions.json" || p === "/api/actions-manifest") return manifestHandler(req, res);

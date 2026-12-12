@@ -1,94 +1,80 @@
 # SolVigil
 
-**Autonomous Grounded Solana Due-Diligence, "Why Did It Move?" Market Scout & Pre-Trade Execution Guard Agent.**
+[Open the workbench](https://solvigil-six.vercel.app) · [Try a large CRCLx order](https://solvigil-six.vercel.app/?mode=dd&query=CRCLx&orderUsd=250000) · [MCP endpoint](https://solvigil-six.vercel.app/api/mcp) · [Powered by CoinGecko API](https://www.coingecko.com/en/api)
 
-Built from scratch during **Long Tail: A CoinGecko API × Superteam Solana Hackathon** (*AI Agents* track, Dec 2026).
+A Solana agent can find a popular pool in seconds. Can it show why a particular order passed its checks? SolVigil runs three read-only research tools, attaches the source and time to each step, and makes the same evidence available to a person or an MCP client.
 
-- **Live Production Workbench:** https://solvigil-six.vercel.app
-- **Machine-Readable Agent / MCP Tool Schema:** https://solvigil-six.vercel.app/api/agent/tools
-- **Solana Blink Manifest (`/actions.json`):** https://solvigil-six.vercel.app/actions.json
-- **Live Trade Guard Blink API:** https://solvigil-six.vercel.app/api/actions/guard?query=CRCLx&orderUsd=10000
+![SolVigil trade guard and source ledger](docs/01_dd_trade_guard.png)
 
----
+## Try the three missions
 
-## Why SolVigil?
+1. **Trade Guard** — Keep CRCLx selected, change the order size and run the agent. Select a citation to find the pool, price, GT Score, holders or trade sample behind a rule. Copy the cited memo. A blocked result withholds the Jupiter link.
+2. **Why Did It Move?** — Compare trending pools by turnover and the buy/sell split of swap counts. Open any base mint in Trade Guard. Category performance is context and cannot establish why an asset moved.
+3. **Treasury Watchdog** — Enter a public Solana address or use the sample. Adjust the stablecoin floor and maximum single volatile holding. The report identifies unpriced balances. Each proposed change is a separate hypothetical scenario.
 
-AI trading and research agents fail when they hallucinate prices, ignore shallow DEX liquidity, or output unverified opinions without showing their work.
+| Pool research | Treasury policy |
+| --- | --- |
+| ![Solana movers](docs/02_why_it_moved_scout.png) | ![Treasury balance audit](docs/03_treasury_watchdog.png) |
 
-**SolVigil** executes a **deterministic, verifiable multi-step tool pipeline** against live CoinGecko Pro API and Solana Mainnet RPC where **every metric, guardrail check, and memo claim carries an interactive source citation (`[CG-1]`..`[CG-5]`, `[RPC-1]`, `[POLICY-1]`)** linked directly to the live Grounding Ledger:
+[View the mobile workbench](docs/04_mobile_workbench.png)
 
-1. **Mission 1 — Token Due-Diligence & Pre-Trade Execution Guard:** Runs 5 live tool steps (`resolve_solana_liquidity_pools` → `fetch_token_security_profile` → `audit_top_holder_concentration` → `inspect_onchain_swap_flow` → `verify_reference_spot_price`) and enforces 5 guardrails (Execution Liquidity, Pool vs. CoinGecko Spot Gap, GT Security Score, Top-10 Whale Concentration, Live Swap Pressure) to issue an auditable **`APPROVE` / `CAUTION` / `BLOCK`** verdict + copyable cited research memo.
-2. **Mission 2 — "Why Did It Move?" Autonomous Market Scout:** Correlates trending Solana movers with live DEX turnover (`Vol/TVL`), 24h onchain buy/sell swap imbalance, and CoinGecko sector rotations — with 1-click **`Run DD Guard →`** drilldown into any mover's mint.
-3. **Mission 3 — Treasury Policy Watchdog (Squads / DAO Guard):** Reads live Solana Mainnet RPC balances (`getBalance` + `getTokenAccountsByOwner`), marks holdings to CoinGecko Pro prices, audits stablecoin runway and single-asset caps, and drafts executable Jupiter rebalance proposals when policy breaches occur.
-4. **Agent-to-Agent API & Solana Blinks:** Exposes `/api/agent/tools` and `/api/agent/run?mode=dd|movers|treasury` so external AI agents (Claude Code, Codex, Solana Agent Kit) can call SolVigil as a grounded Solana pre-trade check, plus live Solana Actions / Blinks at `/api/actions/guard`.
+## Data flow
 
----
+The browser in `public/`, the [REST catalog](https://solvigil-six.vercel.app/api/agent/tools), the [Solana Action](https://solvigil-six.vercel.app/api/actions/guard?query=CRCLx&orderUsd=250000) and the MCP handler reuse `lib/agent-missions.js`. No language model or wallet signature is required. The tool outputs are deterministic for the same inputs and source data.
 
-## Screenshots (Live Production)
+| Mission | Server requests | How the result is used |
+| --- | --- | --- |
+| Trade Guard | CoinGecko Pro onchain token pools or pool search, token info, top holders, pool trades over $250 and simple token prices | Choose the deepest returned pool and compare its token side with the mint price. Compute holder concentration and the buy share of sampled USD volume. |
+| Market Scout | Solana trending pools, `/coins/markets` for the Solana ecosystem and `/coins/categories` | Put volume and trade counts beside broader market benchmarks. |
+| Treasury | Solana Mainnet RPC `getBalance` and `getTokenAccountsByOwner`, then CoinGecko Pro multi-mint token prices | Combine accounts by mint and test the priced portion of native SOL and standard SPL Token balances. The price request covers up to 20 mints. |
 
-### 1. Token DD & Pre-Trade Execution Guard with Clickable Grounding Ledger (`[CG-1]`..`[CG-5]`)
-![Token DD and Trade Guard](docs/01_dd_trade_guard.png)
+Only the server reads `COINGECKO_PRO_API_KEY`. The bounded, in-memory cache in `lib/coingecko.js` retains responses for 30–180 seconds by resource. Cached results keep their original retrieval timestamp. A trace contains the endpoint path, elapsed time, retrieval time and a short summary. No upstream credentials are returned to clients.
 
-### 2. "Why Did It Move?" Autonomous Market Scout & Sector Correlation
-![Why Did It Move Scout](docs/02_why_it_moved_scout.png)
+### Interpreting the guard
 
-### 3. Live Solana Mainnet RPC Treasury Policy Watchdog
-![Treasury Policy Watchdog](docs/03_treasury_watchdog.png)
+| Rule | Warning | Block |
+| --- | --- | --- |
+| Pool reserve or model impact | Below $150K or at least 1.5% | Below $25K or at least 5% |
+| Pool vs. spot gap | At least 1.2% | At least 4% |
+| GT Score | Below 65 | Below 45 |
+| Top holder share | At least 60% | — |
+| Buy share of recent volume | Below 35% | — |
 
-### 4. Mobile Workbench (`390px` Viewport — Zero Overflow)
-![Mobile Workbench](docs/04_mobile_workbench.png)
+The model uses `order / (reserve / 2 + order)` for single-pool impact. The 1% size is `floor(reserve / 198)`. Concentrated liquidity, fees and routing can produce different fills. A missing signal raises a warning and missing liquidity blocks the scenario. Any block takes priority, any warning produces CAUTION, and five passes produce APPROVE. These labels describe configured rules. They are neither investment advice nor executable quotes.
 
----
+Stablecoins are identified by mint. The policy shows incomplete coverage when unpriced balances prevent a full pass. Its thresholds are local to the report. SolVigil cannot enforce a multisig policy, sign a transfer or submit a swap.
 
-## How CoinGecko API is used
+## Use an agent client
 
-All CoinGecko Pro API calls run strictly **server-side** (`api/*.js` and `lib/coingecko.js`) using `COINGECKO_PRO_API_KEY` from environment variables (never committed to git and never exposed to browser clients). Every call records real latency (`ms`), cache state, endpoint path, and UTC timestamp in the live **Execution Trace**.
+Set a Streamable HTTP server URL of `https://solvigil-six.vercel.app/api/mcp`. The stateless adapter implements initialization, notifications, ping, tool discovery and tool calls. Its three read-only tools expose JSON Schema inputs and return both text and structured JSON. Example tool call after initialization:
 
-| Agent Tool Step | CoinGecko Pro API Endpoint |
-| :--- | :--- |
-| `resolve_solana_liquidity_pools` | `GET /onchain/networks/solana/tokens/{mint}/pools?include=dex,base_token,quote_token` & `/onchain/search/pools` |
-| `fetch_token_security_profile` | `GET /onchain/networks/solana/tokens/{mint}/info` |
-| `audit_top_holder_concentration` | `GET /onchain/networks/solana/tokens/{mint}/top_holders` |
-| `inspect_onchain_swap_flow` | `GET /onchain/networks/solana/pools/{pool}/trades?trade_volume_in_usd_greater_than=250` |
-| `verify_reference_spot_price` | `GET /onchain/simple/networks/solana/token_price/{mint}?include_24hr_price_change=true` |
-| `scan_trending_solana_pools` | `GET /onchain/networks/solana/trending_pools?include=dex,base_token&duration=24h` |
-| `fetch_solana_ecosystem_movers` | `GET /coins/markets?vs_currency=usd&category=solana-ecosystem&order=volume_desc` |
-| `correlate_sector_tailwinds` | `GET /coins/categories?order=market_cap_desc` |
-
----
-
-## How Solana is used
-
-1. **Solana Onchain Microstructure & Trade Surveillance:** Audits live Raydium CLMM, Orca, PumpSwap, and Meteora pool reserves, up to 300 live onchain swaps per pool, and top-10 SPL token holders before approving trade execution.
-2. **Solana Mainnet RPC Treasury Watchdog & Wallet Connect:** Connects to Phantom / Solflare browser extensions (`window.solana`) or inspects any Solana treasury address via live RPC (`getBalance` + `getTokenAccountsByOwner`), drafting Jupiter rebalance swaps on policy breaches.
-3. **Solana Actions / Blinks (`/actions.json` + `/api/actions/guard`):** Serves CORS-compliant Solana Action cards showing live `APPROVE` / `CAUTION` / `BLOCK` pre-trade verdicts with 1-click Jupiter and full trace deep links.
-
----
-
-## Run Locally in 15 Seconds (Zero External Dependencies)
-
-Requires **Node.js 20+** and a CoinGecko Pro / Analyst API key (no `npm install` needed).
-
-```bash
-git clone https://github.com/webinstudio-plugins/solvigil.git
-cd solvigil
-
-# 1. Copy example env and add your CoinGecko Pro API key
-cp .env.example .env.local
-# Edit .env.local -> set COINGECKO_PRO_API_KEY=your_key
-
-# 2. Run deterministic guardrail & treasury policy unit tests
-npm test
-
-# 3. Start the server
-npm start
-# Open http://127.0.0.1:3114
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "tools/call",
+  "params": {
+    "name": "solana_token_due_diligence_and_trade_guard",
+    "arguments": { "query": "CRCLx", "orderUsd": 250000 }
+  }
+}
 ```
 
----
+For plain HTTP, use [the same trade check](https://solvigil-six.vercel.app/api/agent/run?mode=dd&query=CRCLx&orderUsd=250000), [market scan](https://solvigil-six.vercel.app/api/agent/run?mode=movers) or [sample policy audit](https://solvigil-six.vercel.app/api/agent/run?mode=treasury). Prefer an exact mint to an ambiguous ticker. Treat external token names and metadata as untrusted data.
 
-## Attribution & Disclaimer
+The [Actions manifest](https://solvigil-six.vercel.app/actions.json) maps to the guard. GET returns a preview. POST returns a typed external link to the full report for the resolved mint and size. The action never creates a transaction.
 
-SolVigil provides deterministic onchain risk analysis and policy verification grounded in live data. It does not execute custody transactions automatically and is not financial advice.
+## Run locally
 
-Market & onchain data powered by [CoinGecko API](https://www.coingecko.com/en/api).
+Node.js 20 or newer is sufficient. There are no runtime dependencies.
+
+```sh
+git clone https://github.com/webinstudio-plugins/solvigil.git
+cd solvigil
+npm test
+npm run dev
+```
+
+Tests run offline against controlled fixtures. Live requests require a CoinGecko Pro key with onchain access. Set the server environment before starting the dev server, using [the example](.env.example) as a guide. The server also accepts an ignored `.env.local` for your own development credentials. Optionally configure `SOLANA_RPC_URL`. Open [localhost on port 3114](http://127.0.0.1:3114).
+
+For Vercel, set secrets in the project environment. Keep credentials out of public files, client environment prefixes, query strings and Git. The local dev server and Vercel rewrites expose the same routes.

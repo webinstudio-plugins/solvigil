@@ -38,6 +38,10 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.65;strok
 .header-actions button:last-child svg{color:var(--blue)}
 .page-heading{display:flex;justify-content:space-between;align-items:center;padding:34px 0 25px;gap:12px}
 h1{font-size:clamp(30px,3vw,39px);font-weight:650;line-height:1.12;letter-spacing:-1.9px}
+.page-heading .attribution{display:inline-flex;align-items:center;color:#1d4ed8;margin-top:8px;font-size:13px;font-weight:650}
+#results .link-row .small-note{margin-right:auto;overflow-wrap:anywhere}
+#results .holdings{overflow-wrap:anywhere}
+.interfaces details{scroll-margin-block:20px}
 .page-heading p,.mission-intro p{color:var(--muted);margin-top:7px}
 .network{font:500 11px var(--mono);color:#404b60;background:white;border:1px solid var(--line);border-radius:5px;padding:7px 10px;white-space:nowrap}
 .network svg{width:13px;height:13px}

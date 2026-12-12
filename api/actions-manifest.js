@@ -1,20 +1,16 @@
+import { actionHeaders } from "../lib/action-headers.js";
+
 export default function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  actionHeaders(res);
   if (req.method === "OPTIONS") {
     res.statusCode = 204;
-    res.end();
-    return;
+    return res.end();
   }
-  res.statusCode = 200;
-  res.setHeader("Content-Type", "application/json; charset=utf-8");
-  res.end(
-    JSON.stringify({
-      rules: [
-        { pathPattern: "/guard/*", apiPath: "/api/actions/guard*" },
-        { pathPattern: "/api/actions/guard*", apiPath: "/api/actions/guard*" },
-      ],
-    })
-  );
+  res.end(JSON.stringify({
+    rules: [
+      { pathPattern: "/", apiPath: "/api/actions/guard" },
+      { pathPattern: "/api/actions/guard", apiPath: "/api/actions/guard" },
+      { pathPattern: "/api/actions/guard*", apiPath: "/api/actions/guard*" },
+    ],
+  }));
 }

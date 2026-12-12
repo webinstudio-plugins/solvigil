@@ -3,16 +3,7 @@
     { "source": "/actions.json", "destination": "/api/actions-manifest" },
     { "source": "/api/actions/guard", "destination": "/api/actions-guard" },
     { "source": "/api/agent/run", "destination": "/api/agent-run" },
-    { "source": "/api/agent/tools", "destination": "/api/agent-tools" }
-  ],
-  "headers": [
-    {
-      "source": "/(actions\\.json|api/actions/.*|api/agent/.*)",
-      "headers": [
-        { "key": "Access-Control-Allow-Origin", "value": "*" },
-        { "key": "Access-Control-Allow-Methods", "value": "GET,POST,OPTIONS" },
-        { "key": "Access-Control-Allow-Headers", "value": "Content-Type, Authorization, Content-Encoding, Accept-Encoding" }
-      ]
-    }
+    { "source": "/api/agent/tools", "destination": "/api/agent-tools" },
+    { "source": "/mcp", "destination": "/api/mcp" }
   ]
 }
